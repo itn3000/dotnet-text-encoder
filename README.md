@@ -42,6 +42,7 @@ Options:
   -?|-h|--help      Show help information
 
 Commands:
+  newline          Replace line endings without changing the encoding or BOM
   getinfo           
 
 Run 'dtenc [command] --help' for more information about a command.
@@ -66,6 +67,24 @@ To avoid this, you should use `-o` option.
 ```
 dtenc -i some.txt -f utf-8 -t euc-jp -o out.txt
 ```
+
+## Replace line endings only
+
+Use `dtenc newline` to change CR, LF and CRLF to a single style. Set
+`-e` (`--eol`) to `cr`, `lf` or `crlf`. The command copies all other bytes
+unchanged, including any BOM. A final line without a line ending stays that way.
+
+```sh
+dtenc newline -e lf -i input.txt -o output.txt
+dtenc newline -e crlf -f utf-16 -i utf16-without-bom.txt -o result.txt
+dtenc newline -e lf < input.txt > output.txt
+```
+
+Omit `-i` or `-o` to use standard input or output. Use different input and
+output files. The command detects UTF-8, UTF-16 and UTF-32 BOMs. Without a BOM,
+the default works for UTF-8 and other encodings that store CR and LF as single
+bytes, such as Shift JIS. For BOM-less UTF-16 or UTF-32, specify the encoding
+with `-f` (`--from`) so the command matches whole code units.
 
 ## Getting encoding info
 

@@ -153,19 +153,74 @@ namespace dotnet_text_encoder
                     break;
             }
         }
+
+        // Match encoded CR/LF units directly. Decoding and re-encoding the rest of the
+        // stream could discard a BOM or replace bytes that are invalid in the encoding.
+        public static void ReplaceNewlines(Stream input, Stream output, Newline nl, Encoding encoding)
+        {
+            Span<byte> buffer = stackalloc byte[4096];
+            int count = input.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
+            encoding = DetectBom(buffer[..count]) ?? encoding;
+            var cr = encoding.GetBytes("\r");
+            var lf = encoding.GetBytes("\n");
+            var replacement = nl switch
+            {
+                Newline.Cr => cr,
+                Newline.Lf => lf,
+                Newline.Crlf => encoding.GetBytes("\r\n"),
+                _ => throw new ArgumentOutOfRangeException(nameof(nl))
+            };
+
+            // Full buffers keep UTF-16 and UTF-32 code units aligned even on short reads.
+            bool previousCr = false;
+            while (count > 0)
+            {
+                int start = 0;
+                for (int i = 0; i + cr.Length <= count; i += cr.Length)
+                {
+                    var unit = buffer.Slice(i, cr.Length);
+                    bool isCr = unit.SequenceEqual(cr);
+                    bool isLf = unit.SequenceEqual(lf);
+                    if (isCr || isLf)
+                    {
+                        output.Write(buffer[start..i]);
+                        // A CR already emitted the replacement, even in the previous buffer.
+                        if (!previousCr || !isLf)
+                            output.Write(replacement);
+                        start = i + cr.Length;
+                    }
+                    previousCr = isCr;
+                }
+                output.Write(buffer[start..count]);
+                count = input.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
+            }
+        }
+
+        static Encoding? DetectBom(ReadOnlySpan<byte> prefix)
+        {
+            // UTF-32 LE starts with the same two bytes as UTF-16 LE.
+            var utf32BE = new UTF32Encoding(bigEndian: true, byteOrderMark: true);
+            foreach (var candidate in new[] { Encoding.UTF32, utf32BE, Encoding.Unicode, Encoding.BigEndianUnicode, Encoding.UTF8 })
+            {
+                if (prefix.StartsWith(candidate.Preamble))
+                    return candidate;
+            }
+            return null;
+        }
+
         public static Newline ParseNewline(string name)
         {
             if(string.IsNullOrEmpty(name))
             {
                 return Newline.None;
             }
-            switch(name.ToLower().Trim())
+            switch(name.Trim().ToLowerInvariant())
             {
                 case "crlf":
                     return Newline.Crlf;
                 case "lf":
                     return Newline.Lf;
-                case "Cr":
+                case "cr":
                     return Newline.Cr;
                 default:
                     return Newline.None;

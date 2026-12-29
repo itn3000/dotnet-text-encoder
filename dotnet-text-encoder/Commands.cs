@@ -30,6 +30,20 @@ class Commands
     {
         return new EncodeCommand().EncodeText(from, to, input, output, preamble, eol);
     }
+
+    /// <summary>
+    /// Replace line endings without changing the encoding or BOM.
+    /// </summary>
+    /// <param name="eol">-e, target line ending (cr, crlf, lf)</param>
+    /// <param name="input">-i, input file path (default: standard input)</param>
+    /// <param name="output">-o, output file path (default: standard output)</param>
+    /// <param name="from">-f, input encoding for files without a BOM (default: UTF-8)</param>
+    [Command("newline")]
+    public int ReplaceNewlines(string eol, string? input = null, string? output = null, string? from = null)
+    {
+        return new EncodeCommand().ReplaceNewlines(eol, input, output, from);
+    }
+
     /// <summary>
     /// convert files with overwrite mode
     /// Examples:

@@ -56,6 +56,38 @@ public class EncodeCommand
             return 2;
         }
     }
+
+    public int ReplaceNewlines(string eol, string? input, string? output, string? from)
+    {
+        try
+        {
+            var nl = TextConverter.ParseNewline(eol);
+            if (nl == Newline.None)
+            {
+                Console.Error.WriteLine("Specify cr, crlf or lf for --eol.");
+                return 2;
+            }
+            if (!string.IsNullOrEmpty(input) && !string.IsNullOrEmpty(output) &&
+                string.Equals(Path.GetFullPath(input), Path.GetFullPath(output),
+                    OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            {
+                Console.Error.WriteLine("Input and output must be different files.");
+                return 2;
+            }
+
+            var encoding = TextConverter.GetEncodingFromString(from);
+            using var source = GetInputStream(input);
+            using var destination = new BufferedStream(GetOutputStream(output));
+            TextConverter.ReplaceNewlines(source, destination, nl, encoding);
+            return 0;
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine($"converting error:{e.Message}");
+            return 2;
+        }
+    }
+
     Newline ConvertNewline(string? nlString)
     {
         return TextConverter.ParseNewline(nlString ?? "");
